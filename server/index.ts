@@ -1,4 +1,4 @@
-import 'dotenv/config'
+import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
 import createMemoryStore from "memorystore";
@@ -13,32 +13,38 @@ const app = express();
 
 app.use(compression());
 
-const behindProxy = !!(process.env.REPL_ID || process.env.TRUST_PROXY === 'true' || process.env.NODE_ENV === 'production');
+const behindProxy = !!(
+  process.env.REPL_ID ||
+  process.env.TRUST_PROXY === "true" ||
+  process.env.NODE_ENV === "production"
+);
 if (behindProxy) {
-  app.set('trust proxy', 1);
+  app.set("trust proxy", 1);
 }
 
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
 // Validate critical environment variables
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
-  console.error('❌ ERRO CRÍTICO: SESSION_SECRET não configurado ou muito fraco (mínimo 32 caracteres)');
+  console.error(
+    "❌ ERRO CRÍTICO: SESSION_SECRET não configurado ou muito fraco (mínimo 32 caracteres)",
+  );
   process.exit(1);
 }
 
 // Configure session middleware with MemoryStore
 const MemoryStore = createMemoryStore(session);
 
-const isProduction = process.env.NODE_ENV === 'production';
+const isProduction = process.env.NODE_ENV === "production";
 
 const sessionStore = new MemoryStore({
-  checkPeriod: 86400000
+  checkPeriod: 86400000,
 });
 
 app.use(
   session({
-    name: 'connect.sid',
+    name: "connect.sid",
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
@@ -48,34 +54,43 @@ app.use(
       secure: isProduction,
       httpOnly: true,
       maxAge: 2 * 60 * 60 * 1000, // 2 hours
-      sameSite: 'lax',
-      path: '/'
-    }
-  })
+      sameSite: "lax",
+      path: "/",
+    },
+  }),
 );
 
-app.use('/attached_assets', express.static(path.resolve(import.meta.dirname, '../attached_assets'), {
-  maxAge: '7d',
-  etag: true,
-  lastModified: true
-}));
-app.use('/uploads', express.static(path.resolve(import.meta.dirname, '../public/uploads'), {
-  maxAge: '7d',
-  etag: true,
-  lastModified: true
-}));
-app.use('/reviews', express.static(path.resolve(import.meta.dirname, '../public/reviews'), {
-  maxAge: '7d',
-  etag: true,
-  lastModified: true
-}));
+app.use(
+  "/attached_assets",
+  express.static(path.resolve(import.meta.dirname, "../attached_assets"), {
+    maxAge: "7d",
+    etag: true,
+    lastModified: true,
+  }),
+);
+app.use(
+  "/uploads",
+  express.static(path.resolve(import.meta.dirname, "../public/uploads"), {
+    maxAge: "7d",
+    etag: true,
+    lastModified: true,
+  }),
+);
+app.use(
+  "/reviews",
+  express.static(path.resolve(import.meta.dirname, "../public/reviews"), {
+    maxAge: "7d",
+    etag: true,
+    lastModified: true,
+  }),
+);
 
 // Middleware to restore session from x-session-id header
 // The frontend stores the sessionId in localStorage and sends it via header
 // This ensures the session is restored even if cookies are lost (e.g., after server restart)
 app.use((req, res, next) => {
-  const headerSessionId = req.headers['x-session-id'] as string;
-  if (headerSessionId && (!req.session?.isAdmin)) {
+  const headerSessionId = req.headers["x-session-id"] as string;
+  if (headerSessionId && !req.session?.isAdmin) {
     sessionStore.get(headerSessionId, (err, sess) => {
       if (!err && sess && (sess as any).isAdmin) {
         req.sessionID = headerSessionId;
@@ -90,11 +105,14 @@ app.use((req, res, next) => {
 
 // Request logging middleware (without sensitive data)
 app.use((req, res, next) => {
-  if (req.path.startsWith('/api/admin') && process.env.NODE_ENV === 'development') {
+  if (
+    req.path.startsWith("/api/admin") &&
+    process.env.NODE_ENV === "development"
+  ) {
     console.log("🔵 Admin Request:", req.method, req.path, {
-      sessionID: req.sessionID.substring(0, 8) + '...',
+      sessionID: req.sessionID.substring(0, 8) + "...",
       hasSession: !!req.session,
-      isAdmin: req.session?.isAdmin
+      isAdmin: req.session?.isAdmin,
     });
   }
   next();
@@ -154,10 +172,19 @@ app.use((req, res, next) => {
     const productId = productMatch[1];
     try {
       let templatePath: string;
-      if (app.get("env") === "development") {
-        templatePath = path.resolve(import.meta.dirname, "..", "client", "index.html");
+      if (process.env.NODE_ENV === "development") {
+        templatePath = path.resolve(
+          import.meta.dirname,
+          "..",
+          "client",
+          "index.html",
+        );
       } else {
-        templatePath = path.resolve(import.meta.dirname, "public", "index.html");
+        templatePath = path.resolve(
+          import.meta.dirname,
+          "public",
+          "index.html",
+        );
       }
 
       if (!fs.existsSync(templatePath)) return next();
@@ -166,13 +193,16 @@ app.use((req, res, next) => {
       const modified = await injectProductOG(html, productId);
       if (!modified) return next();
 
-      if (app.get("env") === "development") {
+      if (process.env.NODE_ENV === "development") {
         const viteMod = "./vite";
         try {
           const viteInstance = (app as any).__viteDevServer;
           if (viteInstance) {
             const page = await viteInstance.transformIndexHtml(url, modified);
-            return res.status(200).set({ "Content-Type": "text/html" }).end(page);
+            return res
+              .status(200)
+              .set({ "Content-Type": "text/html" })
+              .end(page);
           }
         } catch {}
       }
@@ -184,7 +214,7 @@ app.use((req, res, next) => {
     }
   });
 
-  if (app.get("env") === "development") {
+  if (process.env.NODE_ENV === "development") {
     const viteMod = "./vite";
     const { setupVite } = await import(viteMod);
     await setupVite(app, server);
@@ -196,12 +226,15 @@ app.use((req, res, next) => {
   // Other ports are firewalled. Default to 5000 if not specified.
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
-  const port = parseInt(process.env.PORT || '5000', 10);
-  server.listen({
-    port,
-    host: "0.0.0.0",
-    reusePort: true,
-  }, () => {
-    log(`serving on port ${port}`);
-  });
+  const port = parseInt(process.env.PORT || "5000", 10);
+  server.listen(
+    {
+      port,
+      host: "0.0.0.0",
+      reusePort: true,
+    },
+    () => {
+      log(`serving on port ${port}`);
+    },
+  );
 })();
